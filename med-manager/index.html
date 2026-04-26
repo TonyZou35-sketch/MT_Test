@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>慢病用药小管家 | Chronic Disease Medication Manager</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div id="app" class="app-container">
+        <!-- Navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <i data-lucide="pill" class="logo-icon"></i>
+                <span>慢病小管家</span>
+            </div>
+            <ul class="nav-links">
+                <li class="active" data-tab="hub">
+                    <i data-lucide="calendar"></i>
+                    <span>提醒中心</span>
+                </li>
+                <li data-tab="inventory">
+                    <i data-lucide="package"></i>
+                    <span>药品库存</span>
+                </li>
+                <li data-tab="followup">
+                    <i data-lucide="heart-pulse"></i>
+                    <span>复诊续方</span>
+                </li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="caregiver-toggle">
+                    <span class="label">亲情代管</span>
+                    <label class="switch">
+                        <input type="checkbox" id="modeSwitch">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="content-header">
+                <div class="header-info">
+                    <h1 id="pageTitle">今日服药计划</h1>
+                    <p id="currentDate" class="subtitle"></p>
+                </div>
+                <div class="user-profile">
+                    <div class="status-badge" id="caregiverBadge" style="display: none;">
+                        <i data-lucide="shield-check"></i> 照护者模式已开启
+                    </div>
+                    <div class="avatar">张</div>
+                </div>
+            </header>
+
+            <!-- Medication Hub Tab -->
+            <section id="hub-tab" class="tab-content active">
+                <div class="daily-overview">
+                    <div class="stat-card completed">
+                        <span class="stat-label">已完成</span>
+                        <span class="stat-value" id="count-done">0</span>
+                    </div>
+                    <div class="stat-card pending">
+                        <span class="stat-label">待服用</span>
+                        <span class="stat-value" id="count-pending">0</span>
+                    </div>
+                    <div class="stat-card adherence">
+                        <span class="stat-label">今日坚持率</span>
+                        <span class="stat-value" id="today-rate">0%</span>
+                    </div>
+                </div>
+
+                <div class="timeline">
+                    <!-- Morning -->
+                    <div class="time-slot" id="slot-morning">
+                        <div class="slot-header">
+                            <i data-lucide="sunrise" class="icon-morning"></i>
+                            <h3>早晨 (07:00 - 09:00)</h3>
+                        </div>
+                        <div class="med-list" id="list-morning">
+                            <!-- Med items injection -->
+                        </div>
+                    </div>
+
+                    <!-- Noon -->
+                    <div class="time-slot" id="slot-noon">
+                        <div class="slot-header">
+                            <i data-lucide="sun" class="icon-noon"></i>
+                            <h3>中午 (11:30 - 13:30)</h3>
+                        </div>
+                        <div class="med-list" id="list-noon"></div>
+                    </div>
+
+                    <!-- Evening -->
+                    <div class="time-slot" id="slot-evening">
+                        <div class="slot-header">
+                            <i data-lucide="sunset" class="icon-evening"></i>
+                            <h3>晚上 (17:30 - 19:30)</h3>
+                        </div>
+                        <div class="med-list" id="list-evening"></div>
+                    </div>
+
+                    <!-- Bedtime -->
+                    <div class="time-slot" id="slot-bedtime">
+                        <div class="slot-header">
+                            <i data-lucide="moon" class="icon-bedtime"></i>
+                            <h3>睡前 (21:00 - 22:30)</h3>
+                        </div>
+                        <div class="med-list" id="list-bedtime"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Inventory Tab -->
+            <section id="inventory-tab" class="tab-content">
+                <div class="inventory-controls">
+                    <button class="btn btn-primary" id="openAddModal">
+                        <i data-lucide="plus"></i> 添加药品
+                    </button>
+                    <div class="inventory-summary">
+                        <span id="low-stock-alert" class="alert-text"></span>
+                    </div>
+                </div>
+                <!-- One-click Renewal Bridge (New) -->
+                <div id="renewal-bridge" class="renewal-banner" style="display: none;">
+                    <div class="renewal-info">
+                        <i data-lucide="shopping-cart"></i>
+                        <span>发现有药品即将耗尽，已为您生成「续方清单」</span>
+                    </div>
+                    <button class="btn btn-secondary" onclick="simulateRenewal()">一键申请续方</button>
+                </div>
+                <div class="inventory-grid" id="inventory-list">
+                    <!-- Inventory items injection -->
+                </div>
+            </section>
+
+            <!-- Follow-up Tab -->
+            <section id="followup-tab" class="tab-content">
+                <div class="followup-grid">
+                    <div class="followup-left">
+                        <div class="card calendar-card">
+                            <h3><i data-lucide="calendar-days"></i> 下次复诊日期</h3>
+                            <div class="date-picker-group">
+                                <input type="date" id="followUpDate">
+                                <div id="followUpCountdown" class="countdown-tag">未设置</div>
+                            </div>
+                            <p class="card-desc">系统将在复诊前 7 天开始提醒您。</p>
+                        </div>
+
+                        <!-- Vitals Tracking (New) -->
+                        <div class="card vitals-card">
+                            <h3><i data-lucide="activity"></i> 血压波动监控</h3>
+                            <div class="vitals-input">
+                                <input type="number" id="bp-sys" placeholder="收缩压(120)">
+                                <input type="number" id="bp-dia" placeholder="舒张压(80)">
+                                <button class="btn btn-sm btn-primary" onclick="addVitals()">记录</button>
+                            </div>
+                            <div class="vitals-chart-container">
+                                <canvas id="vitalsChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <h3><i data-lucide="trending-up"></i> 用药依从性与健康分析</h3>
+                        <p class="subtitle" style="margin-bottom: 1rem;">通过对比服药率与血压走势，优化您的治疗方案</p>
+                        <div class="chart-container">
+                            <canvas id="complianceChart"></canvas>
+                        </div>
+                        <div class="insight-box">
+                            <i data-lucide="lightbulb" class="text-warning"></i>
+                            <p>AI 建议：过去 3 天您按时服药，血压趋于平稳。请继续保持。</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add Medication Modal -->
+    <div id="addModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>添加新药品</h2>
+                <button class="close-btn">&times;</button>
+            </div>
+            <form id="addMedForm">
+                <div class="form-group camera-placeholder">
+                    <div class="camera-ui">
+                        <i data-lucide="camera"></i>
+                        <span>拍照识别药品信息 (占位)</span>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>药品名称</label>
+                        <input type="text" name="name" required placeholder="如：阿托伐他汀钙片">
+                    </div>
+                    <div class="form-group">
+                        <label>规格</label>
+                        <input type="text" name="spec" required placeholder="如：20mg/片">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>单次用量</label>
+                        <input type="number" name="dose" required value="1">
+                    </div>
+                    <div class="form-group">
+                        <label>用药贴士</label>
+                        <select name="tips">
+                            <option value="餐后服用">餐后服用</option>
+                            <option value="餐前服用">餐前服用</option>
+                            <option value="睡前服用">睡前服用</option>
+                            <option value="忌酒">忌酒</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>首次入库总量 (片/粒)</label>
+                        <input type="number" name="stock" required>
+                    </div>
+                    <div class="form-group">
+                        <label>有效期</label>
+                        <input type="date" name="expiry" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>服药时段 (可多选)</label>
+                    <div class="checkbox-group">
+                        <label><input type="checkbox" name="times" value="morning"> 早</label>
+                        <label><input type="checkbox" name="times" value="noon"> 中</label>
+                        <label><input type="checkbox" name="times" value="evening"> 晚</label>
+                        <label><input type="checkbox" name="times" value="bedtime"> 睡前</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-block btn-primary">确认添加</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast-container"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
